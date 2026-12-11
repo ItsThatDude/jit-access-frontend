@@ -11,7 +11,7 @@
                 <small class="d-inline-block badge rounded-pill @RequestStateToCssClass(Request)">@Request.Status?.State</small>
                 @if (Request.Status?.State == "Pending")
                 {
-                    <small class="d-inline-block border-start border-2 ps-1">@Request.Status!.ApprovalsReceived/@Request.Status!.ApprovalsRequired Approvals</small>
+                    <small class="d-inline-block badge rounded-pill text-bg-light">@Request.Status!.ApprovalsReceived/@Request.Status!.ApprovalsRequired Approvals</small>
                 }
             </div>
         </div>
