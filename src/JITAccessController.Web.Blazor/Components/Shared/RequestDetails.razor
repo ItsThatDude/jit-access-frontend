@@ -22,7 +22,7 @@
                         <small class="badge rounded-pill text-bg-secondary">Created @ConvertToLocal(Request.Metadata.CreationTimestamp.Value)</small>
                     }
                 </div>
-            @if (Request.Status?.State == "Pending")
+            @if (Request.Status?.State != "Approved")
             {
                 <div>
                     <small class="badge rounded-pill text-bg-secondary">Expires: @ConvertToLocal(Request.Status!.RequestExpiresAt)</small>

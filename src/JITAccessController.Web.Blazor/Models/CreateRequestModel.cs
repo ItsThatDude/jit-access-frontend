@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
+using JITAccessController.Web.Blazor.Validation;
 using k8s.Models;
 
 namespace JITAccessController.Web.Blazor.Models;
@@ -22,7 +23,7 @@ public enum RequestType
     Permissions
 }
 
-public sealed class CreateRequestModel
+public sealed class CreateRequestModel : IValidatableObject
 {
     [Required]
     public RequestScope Scope { get; set; } = RequestScope.ClusterScoped;
@@ -33,6 +34,7 @@ public sealed class CreateRequestModel
     public string Namespace { get; set; } = string.Empty;
 
     [Required]
+    [Duration]
     public string Duration { get; set; } = "5m";
 
     [Required]
@@ -54,5 +56,27 @@ public sealed class CreateRequestModel
             return null;
 
         return JsonSerializer.Deserialize<V1RoleRef>(Role);
+    }
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        var hasRole = !string.IsNullOrWhiteSpace(Role);
+        var hasPermissions = Permissions != null && Permissions.Count > 0;
+
+        if (!hasRole && !hasPermissions)
+        {
+            yield return new ValidationResult(
+                "Either Role or Permissions must be provided in the request.",
+                [nameof(Role), nameof(Permissions)]
+            );
+        }
+
+        if (hasRole == hasPermissions)
+        {
+            yield return new ValidationResult(
+                "Please provide either a Role or a set of Permissions, but not both.",
+                [nameof(Role), nameof(Permissions)]
+            );
+        }
     }
 }
