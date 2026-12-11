@@ -43,7 +43,22 @@ public sealed class CreateRequestModel
     [Required]
     public string Justification { get; set; } = string.Empty;
 
-    public V1RoleRef? Role { get; set; }
+    public string? Role { get; set; }
 
     public List<V1PolicyRule> Permissions { get; set; } = new();
+
+    public V1RoleRef? GetRoleRef()
+    {
+        if (string.IsNullOrWhiteSpace(Role))
+            return null;
+
+        var parts = Role.Split(':');
+
+        return new V1RoleRef
+        {
+            ApiGroup = parts[0],
+            Kind = parts[1],
+            Name = parts[2]
+        };
+    }
 }

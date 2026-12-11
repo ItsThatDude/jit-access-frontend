@@ -77,9 +77,10 @@
                     <div class="mb-3">
                         <label for="role" class="form-label">Role:</label>
                         <InputSelect id="role" class="form-control" @bind-Value="_model.Role">
+                            <option value="">Select a role</option>
                             @foreach (var role in GetRoles())
                             {
-                                <option value="@role">@role.Kind / @role.Name</option>
+                                <option value="@RoleRefToString(role)">@role.Kind / @role.Name</option>
                             }
                         </InputSelect>
                         <ValidationMessage For="() => _model.Role" />
@@ -343,6 +344,11 @@
         }
 
         return apiGroup;
+    }
+
+    private string RoleRefToString(V1RoleRef roleRef)
+    {
+        return string.Format("{0}:{1}:{2}", roleRef.ApiGroup, roleRef.Kind, roleRef.Name);
     }
 
     private void Refresh()
