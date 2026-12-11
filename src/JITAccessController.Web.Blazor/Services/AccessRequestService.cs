@@ -57,7 +57,7 @@ namespace JITAccessController.Web.Blazor.Services
                 Spec = new AccessRequestSpec {
                     Subject = request.Subject,
                     Groups = request.Groups,
-                    Role = request.GetRoleRef(),
+                    Role = request.DeserializeRoleRef(),
                     Permissions = request.Permissions,
                     Duration = request.Duration,
                     Justification = request.Justification

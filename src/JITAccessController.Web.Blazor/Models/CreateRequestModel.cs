@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json;
 using k8s.Models;
 
 namespace JITAccessController.Web.Blazor.Models;
@@ -47,18 +48,11 @@ public sealed class CreateRequestModel
 
     public List<V1PolicyRule> Permissions { get; set; } = new();
 
-    public V1RoleRef? GetRoleRef()
+    public V1RoleRef? DeserializeRoleRef()
     {
         if (string.IsNullOrWhiteSpace(Role))
             return null;
 
-        var parts = Role.Split(':');
-
-        return new V1RoleRef
-        {
-            ApiGroup = parts[0],
-            Kind = parts[1],
-            Name = parts[2]
-        };
+        return JsonSerializer.Deserialize<V1RoleRef>(Role);
     }
 }

@@ -2,6 +2,7 @@
 @using System.ComponentModel.DataAnnotations
 @using System.Reflection
 @using System.Security.Claims
+@using System.Text.Json
 @using JITAccessController.Web.Blazor.Components.Shared
 @using JITAccessController.Web.Blazor.Kubernetes
 @using JITAccessController.Web.Blazor.Models
@@ -80,7 +81,7 @@
                             <option value="">Select a role</option>
                             @foreach (var role in GetRoles())
                             {
-                                <option value="@RoleRefToString(role)">@role.Kind / @role.Name</option>
+                                <option value="@SerializeRoleRef(role)">@role.Kind / @role.Name</option>
                             }
                         </InputSelect>
                         <ValidationMessage For="() => _model.Role" />
@@ -346,9 +347,9 @@
         return apiGroup;
     }
 
-    private string RoleRefToString(V1RoleRef roleRef)
+    private string SerializeRoleRef(V1RoleRef roleRef)
     {
-        return string.Format("{0}:{1}:{2}", roleRef.ApiGroup, roleRef.Kind, roleRef.Name);
+        return JsonSerializer.Serialize(roleRef);
     }
 
     private void Refresh()
