@@ -1,5 +1,5 @@
 .access-request-list > .access-request:not(:last-child) {
-    border-bottom: 2px solid var(--bs-border-color-translucent);
+    border-bottom: 3px solid var(--bs-border-color-translucent);
 }
 
 .access-request > .request-body {
