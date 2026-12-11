@@ -1,0 +1,396 @@
+@page "/access-requests/create"
+@using System.ComponentModel.DataAnnotations
+@using System.Reflection
+@using System.Security.Claims
+@using JITAccessController.Web.Blazor.Components.Shared
+@using JITAccessController.Web.Blazor.Kubernetes
+@using JITAccessController.Web.Blazor.Models
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
+@using k8s
+@using k8s.Autorest
+@using k8s.KubeConfigModels
+@using k8s.Models
+@rendermode InteractiveServer
+@attribute [Authorize]
+@inherits JITAccessController.Web.Blazor.Components.Shared.AccessRequestPageBase
+@inject NavigationManager NavManager
+@inject AccessRequestStore RequestStore
+@inject AccessPolicyStore PolicyStore
+@inject ClusterAccessRequestStore ClusterRequestStore
+@inject ClusterAccessPolicyStore ClusterPolicyStore
+@inject JITAccessController.Web.Blazor.Services.IAccessRequestService AccessRequestService
+
+<PageTitle>Create Request</PageTitle>
+
+@if (!string.IsNullOrWhiteSpace(Error)) {
+    <div>@Error</div>
+}
+
+<div class="row">
+    <div class="col-md-6 offset-md-3">
+        <div class="card mb-2 mb-md-0">
+            <div class="card-header">
+                New Access Request
+            </div>
+            <div class="card-body">
+                <EditForm Model="_model" OnValidSubmit="HandleValidSubmit">
+                    <DataAnnotationsValidator />
+                    <ValidationSummary />
+
+                    <div class="mb-3">
+                        <label for="scope" class="form-label">Scope:</label>
+                        <InputSelect id="scope" class="form-control" @bind-Value="_model.Scope">
+                            @if (clusterAccessPolicies.Count > 0)
+                            {
+                                <option value="@RequestScope.ClusterScoped">Cluster</option>
+                            }
+                            @if (accessPolicies.Count > 0)
+                            {
+                                <option value="@RequestScope.NamespaceScoped">Namespaced</option>
+                            }
+                        </InputSelect>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="requestType" class="form-label">Request Type:</label>
+                        <InputSelect id="requestType" class="form-control" @bind-Value="_model.RequestType">
+                            <option value="@RequestType.Role">Role</option>
+                            <option value="@RequestType.Permissions">Permissions</option>
+                        </InputSelect>
+                    </div>
+
+                    @if(_model.Scope == RequestScope.NamespaceScoped) {
+                    <div class="mb-3">
+                        <label for="namespace" class="form-label">Namespace:</label>
+                        <InputSelect id="namespace" class="form-control" @bind-Value="_model.Namespace">
+                            @foreach (var ns in GetNamespaces())
+                            {
+                                <option value="@ns">@ns</option>
+                            }
+                        </InputSelect>
+                        <ValidationMessage For="() => _model.Namespace" />
+                    </div>
+                    }
+
+                    @if (_model.RequestType == RequestType.Role) {
+                    <div class="mb-3">
+                        <label for="role" class="form-label">Role:</label>
+                        <InputSelect id="role" class="form-control" @bind-Value="_model.Role">
+                            @foreach (var role in GetRoles())
+                            {
+                                <option value="@role">@role.Kind / @role.Name</option>
+                            }
+                        </InputSelect>
+                        <ValidationMessage For="() => _model.Role" />
+                    </div>
+                    }
+
+                    @if (_model.RequestType == RequestType.Permissions) {
+                    <div class="mb-3">
+                        <div class="mb-2">
+                            <button type="button" class="btn btn-sm btn-outline-primary" @onclick="e => AddPolicyRule()">+</button>
+                        </div>
+                        @foreach (var rule in _model.Permissions) {
+                        <div class="row rounded bg-dark">
+                            <div class="col rounded bg-light m-1 p-2">
+                                <label class="form-label">API Groups:</label>
+                                @foreach (var apiGroup in GetValidApiGroups(rule))
+                                {
+                                    <div class="form-check">
+                                        <input class="form-check-input"
+                                            type="checkbox"
+                                            checked="@rule.ApiGroups.Contains(apiGroup)"
+                                            @onchange="e => ToggleSelection(rule.ApiGroups, apiGroup, e)" />
+                                        <label class="form-check-label">@FormatApiGroup(apiGroup)</label>
+                                    </div>
+                                }
+                            </div>
+
+                            <div class="col rounded bg-light m-1 p-2">
+                                <label class="form-label">Resources:</label>
+                                @foreach (var resource in GetValidResources(rule))
+                                {
+                                    <div class="form-check">
+                                        <input class="form-check-input"
+                                            type="checkbox"
+                                            checked="@rule.Resources.Contains(resource)"
+                                            @onchange="e => ToggleSelection(rule.Resources, resource, e)" />
+                                        <label class="form-check-label">@resource</label>
+                                    </div>
+                                }
+                            </div>
+
+                            <div class="col rounded bg-light m-1 p-2">
+                                <label class="form-label">Verbs:</label>
+                                @foreach (var verb in GetValidVerbs(rule))
+                                {
+                                    <div class="form-check">
+                                        <input class="form-check-input"
+                                            type="checkbox"
+                                            checked="@rule.Verbs.Contains(verb)"
+                                            @onchange="e => ToggleSelection(rule.Verbs, verb, e)" />
+                                        <label class="form-check-label">@verb</label>
+                                    </div>
+                                }
+                            </div>
+
+                            <div class="col-1 p-2 d-flex align-items-center justify-content-center">
+                                <button type="button" class="btn btn-sm btn-outline-danger" @onclick="e => RemovePolicyRule(rule)">
+                                    x
+                                </button>
+                            </div>
+                        </div>
+                        }
+                    </div>
+                    }
+
+                    <div class="mb-3">
+                        <label for="duration" class="form-label">Duration:</label>
+                        <InputText id="duration" class="form-control" @bind-Value="_model.Duration" />
+                        <ValidationMessage For="() => _model.Duration" />
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="justification" class="form-label">Justification:</label>
+                        <InputText id="justification" class="form-control" @bind-Value="_model.Justification" />
+                        <ValidationMessage For="() => _model.Justification" />
+                    </div>
+
+                    <button class="btn btn-primary" type="submit" disabled="@_isSubmitting">
+                        @(_isSubmitting ? "Creating..." : "Create Request")
+                    </button>
+                </EditForm>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+@code {
+    public string Error = "";
+    private string? username;
+    private List<string> groups = new List<string>();
+    private CreateRequestModel _model = new();
+    private bool _isSubmitting;
+
+    private List<ClusterAccessPolicy> clusterAccessPolicies = new List<ClusterAccessPolicy>();
+    private List<AccessPolicy> accessPolicies = new List<AccessPolicy>();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await base.OnInitializedAsync();
+
+        ClusterPolicyStore.OnChanged += Refresh;
+        PolicyStore.OnChanged += Refresh;
+
+        Refresh();
+    }
+
+    private void NewModel()
+    {
+        _model = new CreateRequestModel();
+
+        if(string.IsNullOrWhiteSpace(username)) {
+            return;
+        }
+
+        _model.Subject = username;
+        _model.Groups = groups;
+    }
+
+    private void AddPolicyRule()
+    {
+        _model.Permissions.Add(new V1PolicyRule()
+        {
+            ApiGroups = new List<string>(),
+            Verbs = new List<string>(),
+            Resources = new List<string>()
+        });
+    }
+
+    private void RemovePolicyRule(V1PolicyRule rule)
+    {
+        _model.Permissions.Remove(rule);
+    }
+
+    private IEnumerable<string> GetNamespaces()
+    {
+        return accessPolicies.Select((p) => p.Namespace()).Distinct();
+    }
+
+    private IEnumerable<AccessPolicy> GetApplicableNamespacePolicies()
+    {
+        return accessPolicies.Where(p =>
+            p.Spec != null &&
+            p.Namespace() == _model.Namespace);
+    }
+
+    private IEnumerable<ClusterAccessPolicy> GetApplicableClusterPolicies()
+    {
+        return clusterAccessPolicies.Where(p => p.Spec != null);
+    }
+
+    private IEnumerable<V1RoleRef> GetRoles()
+    {
+        if (_model.Scope == RequestScope.NamespaceScoped && !string.IsNullOrWhiteSpace(_model.Namespace)) {
+            return GetApplicableNamespacePolicies()
+                .SelectMany((p) => p.Spec!.AllowedRoles)
+                .Distinct();
+        }
+        else
+        {
+            return GetApplicableClusterPolicies()
+                .SelectMany((p) => p.Spec!.AllowedRoles)
+                .Distinct();
+        }
+    }
+
+    private bool PolicyRulesAreAllowed(IEnumerable<V1PolicyRule> allowedPermissions)
+    {
+        var allowed = allowedPermissions
+            .ToList();
+
+        return _model.Permissions.All(requested =>
+        {
+            if (!PolicyRuleHasSelections(requested))
+                return true;
+
+            return allowed.Any(permission =>
+                PolicyRuleMatchesSelections(permission, requested));
+        });
+    }
+
+    private static bool PolicyRuleHasSelections(V1PolicyRule rule)
+    {
+        return rule.ApiGroups.Count > 0 ||
+            rule.Resources.Count > 0 ||
+            rule.Verbs.Count > 0;
+    }
+
+    private static bool PolicyRuleMatchesSelections(
+        V1PolicyRule allowed,
+        V1PolicyRule requested)
+    {
+        return
+            (requested.ApiGroups.Count == 0 ||
+             requested.ApiGroups.All(a => allowed.ApiGroups?.Contains(a) == true)) &&
+            (requested.Resources.Count == 0 ||
+             requested.Resources.All(r => allowed.Resources?.Contains(r) == true)) &&
+            (requested.Verbs.Count == 0 ||
+             requested.Verbs.All(v => allowed.Verbs?.Contains(v) == true));
+    }
+
+    private IEnumerable<V1PolicyRule> GetPermissions(V1PolicyRule rule)
+    {
+        if (_model.Scope == RequestScope.NamespaceScoped && !string.IsNullOrWhiteSpace(_model.Namespace)) {
+            return GetApplicableNamespacePolicies()
+                .Where(p => PolicyRulesAreAllowed(p.Spec!.AllowedPermissions))
+                .SelectMany((p) => p.Spec!.AllowedPermissions)
+                .Where(p => PolicyRuleMatchesSelections(p, rule))
+                .Distinct();
+        }
+        else
+        {
+            return GetApplicableClusterPolicies()
+                .Where(p => PolicyRulesAreAllowed(p.Spec!.AllowedPermissions))
+                .SelectMany((p) => p.Spec!.AllowedPermissions)
+                .Where(p => PolicyRuleMatchesSelections(p, rule))
+                .Distinct();
+        }
+    }
+
+    private IEnumerable<string> GetValidApiGroups(V1PolicyRule rule)
+    {
+        return GetPermissions(rule)
+            .SelectMany(p => p.ApiGroups ?? Enumerable.Empty<string>())
+            .Distinct();
+    }
+
+    private IEnumerable<string> GetValidVerbs(V1PolicyRule rule)
+    {
+        return GetPermissions(rule)
+            .SelectMany(p => p.Verbs ?? Enumerable.Empty<string>())
+            .Distinct();
+    }
+
+    private IEnumerable<string> GetValidResources(V1PolicyRule rule)
+    {
+        return GetPermissions(rule)
+            .SelectMany(p => p.Resources ?? Enumerable.Empty<string>())
+            .Distinct();
+    }
+
+    private void ToggleSelection(IList<string> selections, string value, ChangeEventArgs e)
+    {
+        var selected = e.Value is bool isSelected && isSelected;
+
+        if (selected)
+        {
+            if (!selections.Contains(value))
+                selections.Add(value);
+        }
+        else
+        {
+            selections.Remove(value);
+        }
+    }
+
+    private string FormatApiGroup(string apiGroup)
+    {
+        if (apiGroup == "") {
+            return "(core)";
+        }
+
+        return apiGroup;
+    }
+
+    private void Refresh()
+    {
+        if (authState == null || !IsAuthenticated())
+            return;
+
+        var usernameClaim = authState.User.Claims.FirstOrDefault(c => c.Type == "preferred_username");
+
+        groups = authState.User.Claims.Where(c => c.Type == "groups").Select(c => c.Value).ToList();
+
+        if(usernameClaim == null) {
+            username = null;
+            return;
+        }
+
+        username = usernameClaim.Value;
+
+        NewModel();
+
+        clusterAccessPolicies = ClusterPolicyStore.Requestable(username, groups).ToList();
+        accessPolicies = PolicyStore.Requestable(username, groups).ToList();
+
+        InvokeAsync(StateHasChanged);
+    }
+
+    private async Task HandleValidSubmit()
+    {
+        if (_isSubmitting) return;
+        _isSubmitting = true;
+
+        try
+        {
+            await AccessRequestService.CreateRequestAsync(_model);
+
+            NewModel();
+
+            NavManager.NavigateTo("/access-requests");
+        }
+        finally
+        {
+            _isSubmitting = false;
+        }
+    }
+
+    public void Dispose()
+    {
+        ClusterPolicyStore.OnChanged -= Refresh;
+        PolicyStore.OnChanged -= Refresh;
+    }
+}

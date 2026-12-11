@@ -4,8 +4,6 @@
 @using k8s
 @rendermode InteractiveServer
 @inherits JITAccessController.Web.Blazor.Components.Shared.AccessRequestPageBase
-@inject IKubernetes K8sClient
-@inject IOptions<JITAccessOptions> AccessOptions
 @inject JITAccessController.Web.Blazor.Services.IAccessRequestService AccessRequestService
 
 <div class="access-request-list">
@@ -56,7 +54,7 @@
 
         try
         {
-            await AccessRequestService.SendResponseAsync(request, response, K8sClient, username, GetGroups(), AccessOptions.Value.UseImpersonation);
+            await AccessRequestService.CreateResponseAsync(request, response, username, GetGroups());
         }
         catch (Exception ex)
         {

@@ -35,6 +35,14 @@
             <strong class="d-block">Subject</strong>
             <span class="d-block">@Request.Spec?.Subject</span>
         </div>
+        <div>
+            <strong class="d-block">Duration</strong>
+            <span class="d-block">@Request.Spec?.Duration</span>
+        </div>
+        <div>
+            <strong class="d-block">Justification</strong>
+            <span class="d-block">@Request.Spec?.Justification</span>
+        </div>
         @if (!string.IsNullOrWhiteSpace(Request.Spec?.Role?.Name))
         {
             <div>
