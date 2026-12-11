@@ -43,7 +43,7 @@ public abstract class CustomResourceWatcher<TCustomResource, TCustomResourceStor
 
     private async Task RunWatchAsync(CancellationToken ct)
     {
-        var list = await _genericClient.ListAsync<CustomResourceList<TCustomResource>>(ct);
+        var list = await _genericClient.ListAsync<CustomResourceList<TCustomResource>>(cancel: ct);
         if(list != null && list.Items != null)
         {
             foreach(var item in list.Items)
