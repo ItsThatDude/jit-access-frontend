@@ -12,6 +12,8 @@ public abstract class CustomResourceWatcher<TCustomResource, TCustomResourceStor
 
     private readonly CustomResourceClient<TCustomResource> _genericClient;
 
+    private string? _resourceVersion;
+
     public CustomResourceWatcher(
         IKubernetes client,
         TCustomResourceStore store,
@@ -52,13 +54,18 @@ public abstract class CustomResourceWatcher<TCustomResource, TCustomResourceStor
             }
         }
 
-        await foreach (var (type, request) in _genericClient.WatchAsync<TCustomResource>(cancel: ct))
+        await foreach (var (type, request) in _genericClient.WatchFromAsync(_resourceVersion, cancel: ct))
         {
             if (ct.IsCancellationRequested)
                 break;
 
             if (request == null)
                 continue;
+            
+            if (!string.IsNullOrEmpty(request.Metadata.ResourceVersion))
+            {
+                _resourceVersion = request.Metadata.ResourceVersion;
+            }
             
             switch (type)
             {
